@@ -107,7 +107,7 @@ body:not(.live) .liveonly{display:none!important}
     <div id="wings"></div>
     <div id="sarj"></div>
   </details>
-  <div class="note" id="note"><b>build 2026-11-28 b</b> · Modelo simplificado: la potencia se estima como 30 kW nominales por ala × coseno del ángulo de incidencia × 0,92 de degradación, y 0 en eclipse. Posición y traza orbital: API pública wheretheiss.at. En vivo: ángulos SARJ y BGA reales y potencia = tensión × corriente de cada canal (telemetría pública de NASA vía Lightstreamer); el Sol se deduce de la orientación de las alas. Arrastra para girar la vista, pellizca o usa la rueda para acercar.</div>
+  <div class="note" id="note"><b>build 2026-11-28 c</b> · Modelo simplificado: la potencia se estima como 30 kW nominales por ala × coseno del ángulo de incidencia × 0,92 de degradación, y 0 en eclipse. Posición y traza orbital: API pública wheretheiss.at. En vivo: ángulos SARJ y BGA reales y potencia = tensión × corriente de cada canal (telemetría pública de NASA vía Lightstreamer); el Sol se deduce de la orientación de las alas. Arrastra para girar la vista, pellizca o usa la rueda para acercar.</div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -368,6 +368,7 @@ buildCurve();
 
 let last=performance.now(),acc=0;
 function frame(now){
+  requestAnimationFrame(frame);
   const dt=Math.min(.1,(now-last)/1000);last=now;
   if(state.playing&&!live.on)state.t+=dt*state.speed;
   let phi,p,ecl;
@@ -412,8 +413,8 @@ function frame(now){
     $('orb').textContent='Órbita '+fmt(tt)+' / '+fmt(PERIOD)+' · órbita nº '+(Math.floor(state.t/PERIOD)+1);
     drawSpark(tt/PERIOD);
   }
-  if(live.on&&now-geo.lastDraw>500){geo.lastDraw=now;drawMap();}
-  controls.update();renderer.render(scene,camera);requestAnimationFrame(frame);
+  if(live.on&&now-geo.lastDraw>500){geo.lastDraw=now;try{drawMap();}catch(e){const m=document.getElementById('mapi');if(m)m.textContent='Error en el mapa: '+e.message;}}
+  controls.update();renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
 
@@ -481,8 +482,10 @@ function drawMap(){
   tleUpdate();
   c.fillStyle='#0b2a52';c.fillRect(0,0,W,H);
   if(geo.land){c.fillStyle='#3d6b46';
-    geo.land.geometry.coordinates.forEach(poly=>poly.forEach(ring=>{c.beginPath();
-      ring.forEach(([lo,la],i)=>i?c.lineTo(X(lo),Y(la)):c.moveTo(X(lo),Y(la)));c.closePath();c.fill();}));}
+    (geo.land.features||[geo.land]).forEach(ft=>{const g=ft.geometry||ft;
+      const polys=g.type==='Polygon'?[g.coordinates]:g.coordinates;
+      polys.forEach(poly=>poly.forEach(ring=>{c.beginPath();
+        ring.forEach(([lo,la],i)=>i?c.lineTo(X(lo),Y(la)):c.moveTo(X(lo),Y(la)));c.closePath();c.fill();}));});}
   // noche
   const ss=sunSub(Date.now()),dec=ss.lat*D;
   c.fillStyle='rgba(0,0,10,.5)';c.beginPath();
