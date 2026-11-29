@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ISS · Paneles solares · telemetría en vivo</title>
+<title>ISS Solar Tracker · live telemetry</title>
 <style>
 :root{--bg:#05070d;--fg:#e6edf7;--mut:#8b98ad;--acc:#ffb020;--ok:#3ddc97;--bad:#6c7ae0;--panel:rgba(10,15,26,.86);--line:rgba(255,255,255,.12)}
 *{box-sizing:border-box}
@@ -64,51 +64,52 @@ body:not(.live) .liveonly{display:none!important}
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="err">No se pudo cargar la librería 3D (three.js). Comprueba la conexión.</div>
+<div id="err" data-i18n="err"></div>
 
 <div class="card" id="top">
-  <h1 id="ttl">ISS · generación solar (modelo)</h1>
-  <div class="row"><div id="kw">0<small>kW</small></div><span class="chip sun" id="chip">☀ Sol</span></div>
+  <h1 id="ttl"></h1>
+  <div class="row"><div id="kw">0<small>kW</small></div><span class="chip sun" id="chip"></span></div>
   <canvas id="spark"></canvas>
   <div id="orb"></div>
 </div>
 
 <div class="card liveonly" id="mapc">
-  <div class="hd"><span>Posición de la ISS</span><button id="mapt">ocultar</button></div>
+  <div class="hd"><span data-i18n="mapTitle"></span><button id="mapt"></button></div>
   <canvas id="map"></canvas>
-  <div id="mapi">Esperando posición…</div>
+  <div id="mapi" data-i18n="mapWait"></div>
 </div>
 
 <div class="card" id="bot">
   <div class="ctl">
-    <span class="seg" id="src"><button id="sSim" class="on">Simulación</button><button id="sLive">En vivo</button></span>
-    <button id="play" class="on simonly">⏸ Pausa</button>
+    <span class="seg" id="src"><button id="sSim" class="on" data-i18n="sim"></button><button id="sLive" data-i18n="live"></button></span>
+    <button id="lang" title="Language / Idioma">ES</button>
+    <button id="play" class="on simonly"></button>
     <select id="speed" aria-label="Velocidad" class="simonly">
       <option value="1">1×</option><option value="10">10×</option><option value="60" selected>60×</option>
       <option value="300">300×</option><option value="1000">1000×</option>
     </select>
-    <span class="seg simonly"><button id="mAuto" class="on">Auto-seguimiento</button><button id="mMan">Manual</button></span>
+    <span class="seg simonly"><button id="mAuto" class="on" data-i18n="auto"></button><button id="mMan" data-i18n="manual"></button></span>
   </div>
   <div id="livebox" class="liveonly">
-    <div><span class="dot" id="dot"></span><b id="lst">Conectando…</b> · último dato <b id="lage">—</b></div>
-    <div>β real <b id="lbeta">—</b> · β calculado <b id="lbeta2">—</b></div>
+    <div><span class="dot" id="dot"></span><b id="lst"></b> · <span data-i18n="lastData"></span> <b id="lage">—</b></div>
+    <div><span data-i18n="betaReal"></span> <b id="lbeta">—</b> · <span data-i18n="betaCalc"></span> <b id="lbeta2">—</b></div>
     <div id="lconv"></div>
-    <div class="tg"><label><input type="checkbox" id="invS"> Invertir SARJ</label><label><input type="checkbox" id="invB"> Invertir BGA</label></div>
+    <div class="tg"><label><input type="checkbox" id="invS"> <span data-i18n="invS"></span></label><label><input type="checkbox" id="invB"> <span data-i18n="invB"></span></label></div>
   </div>
   <div class="ctl simonly" style="margin-top:8px">
-    <label class="sl">Ángulo beta <input type="range" id="beta" min="-75" max="75" value="20"><b id="betaV">20°</b></label>
+    <label class="sl"><span data-i18n="beta"></span> <input type="range" id="beta" min="-75" max="75" value="20"><b id="betaV">20°</b></label>
   </div>
   <div id="man" class="simonly">
-    <label class="sl">SARJ babor <input type="range" id="sp" min="-180" max="180" value="0"><b id="spV">0°</b></label>
-    <label class="sl">SARJ estribor <input type="range" id="ss" min="-180" max="180" value="0"><b id="ssV">0°</b></label>
-    <label class="sl">BGA (todos) <input type="range" id="bg" min="-90" max="90" value="0"><b id="bgV">0°</b></label>
+    <label class="sl"><span data-i18n="sarjP"></span> <input type="range" id="sp" min="-180" max="180" value="0"><b id="spV">0°</b></label>
+    <label class="sl"><span data-i18n="sarjS"></span> <input type="range" id="ss" min="-180" max="180" value="0"><b id="ssV">0°</b></label>
+    <label class="sl"><span data-i18n="bgaAll"></span> <input type="range" id="bg" min="-90" max="90" value="0"><b id="bgV">0°</b></label>
   </div>
   <details open>
-    <summary>Las 8 alas</summary>
+    <summary data-i18n="wings"></summary>
     <div id="wings"></div>
     <div id="sarj"></div>
   </details>
-  <div class="note" id="note"><b>build 2026-11-29 f</b> · Modelo simplificado: la potencia se estima como 30 kW nominales por ala × coseno del ángulo de incidencia × 0,92 de degradación, y 0 en eclipse. Posición y traza orbital: API pública wheretheiss.at. En vivo: ángulos SARJ y BGA reales y potencia estimada (eclipse por geometría orbital con TLE de CelesTrak, Sol real e incidencia sobre las alas reales; la «corriente» del PVCU no es la de la matriz, así que no es una medida) (telemetría pública de NASA vía Lightstreamer); el Sol se deduce de la orientación de las alas. Arrastra para girar la vista, pellizca o usa la rueda para acercar.</div>
+  <div class="note" id="note"><b>build 2026-11-29 g</b> · <span data-i18n="note"></span></div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -132,6 +133,36 @@ body:not(.live) .liveonly{display:none!important}
 <script>
 (function(){
 if(!window.THREE||!THREE.OrbitControls){document.getElementById('err').style.display='flex';return;}
+/* ---------- idioma ---------- */
+let LANG='en';try{LANG=localStorage.getItem('lang')||'en';}catch(e){}
+const I18N={
+ en:{err:'Could not load the 3D library (three.js). Check your connection.',mapTitle:'ISS position',mapWait:'Waiting for position…',
+  sim:'Simulation',live:'Live',auto:'Sun tracking',manual:'Manual',lastData:'last data',betaReal:'real β',betaCalc:'computed β',
+  invS:'Invert SARJ',invB:'Invert BGA',beta:'Beta angle',sarjP:'SARJ port',sarjS:'SARJ starboard',bgaAll:'BGA (all)',wings:'The 8 wings',
+  grpP:'Port (SARJ P) · P6 & P4',grpS:'Starboard (SARJ S) · S4 & S6',pause:'⏸ Pause',resume:'▶ Resume',hide:'hide',show:'show',
+  ttlLive:'ISS · solar generation (LIVE)',ttlSim:'ISS · solar generation (model)',eclipse:'🌑 Eclipse',sun:'☀ Sun',
+  stLive:'Live data',stLos:'No signal (LOS?)',stConn:'Connecting… ',min:'min',orbitTxt:(a,b,n)=>'Orbit '+a+' / '+b+' · orbit #'+n,
+  orbLive:'Estimated: orbital-geometry eclipse × real-sun incidence on the wings. Raw PVCU: ',
+  sarjLine:(p,s,g)=>'SARJ port '+p+'° · SARJ starboard '+s+'°'+(g!==null?' · BGA '+g+'°':''),
+  bOrbit:'(orbit)',bWings:'(from wings)',conv:'Detected convention — port: ',convS:' · starboard: ',
+  noEph:'No ephemeris (TLE): ',loading:'loading…',useInv:' · use “Invert” manually',
+  mapInfo:(la,lo,alt,v,src)=>la+' · '+lo+' · '+alt+' km · '+v+' m/s · source '+src+' · yellow dot = subsolar point',
+  noPos:'No position. ',mapErr:'Map error: ',lsErr:'ERROR: Lightstreamer client not loaded',dirs:['N','S','E','W'],
+  note:'Simplified model. Power is estimated, not measured: 30 kW nominal per wing × cosine of the sun incidence angle × 0.92 degradation, and 0 in eclipse. Live mode uses the real SARJ and BGA angles from NASA’s public ISS telemetry (via Lightstreamer); eclipse and sun direction come from orbital geometry (CelesTrak TLE + solar position), because the PVCU “drive current” is not the array current. Position and ground track: wheretheiss.at public API. Drag to rotate the view, pinch or scroll to zoom.'},
+ es:{err:'No se pudo cargar la librería 3D (three.js). Comprueba la conexión.',mapTitle:'Posición de la ISS',mapWait:'Esperando posición…',
+  sim:'Simulación',live:'En vivo',auto:'Auto-seguimiento',manual:'Manual',lastData:'último dato',betaReal:'β real',betaCalc:'β calculado',
+  invS:'Invertir SARJ',invB:'Invertir BGA',beta:'Ángulo beta',sarjP:'SARJ babor',sarjS:'SARJ estribor',bgaAll:'BGA (todos)',wings:'Las 8 alas',
+  grpP:'Babor (SARJ P) · P6 y P4',grpS:'Estribor (SARJ S) · S4 y S6',pause:'⏸ Pausa',resume:'▶ Reanudar',hide:'ocultar',show:'mostrar',
+  ttlLive:'ISS · generación solar (EN VIVO)',ttlSim:'ISS · generación solar (modelo)',eclipse:'🌑 Eclipse',sun:'☀ Sol',
+  stLive:'Datos en vivo',stLos:'Sin señal (¿LOS?)',stConn:'Conectando… ',min:'min',orbitTxt:(a,b,n)=>'Órbita '+a+' / '+b+' · órbita nº '+n,
+  orbLive:'Estimada: eclipse por geometría orbital × incidencia del Sol real sobre las alas. Crudos PVCU: ',
+  sarjLine:(p,s,g)=>'SARJ babor '+p+'° · SARJ estribor '+s+'°'+(g!==null?' · BGA '+g+'°':''),
+  bOrbit:'(órbita)',bWings:'(de las alas)',conv:'Convención detectada — babor: ',convS:' · estribor: ',
+  noEph:'Sin efemérides (TLE): ',loading:'cargando…',useInv:' · usa «Invertir» a mano',
+  mapInfo:(la,lo,alt,v,src)=>la+' · '+lo+' · '+alt+' km · '+v+' m/s · fuente '+src+' · punto amarillo = Sol en el cénit',
+  noPos:'Sin posición. ',mapErr:'Error en el mapa: ',lsErr:'ERROR: no se cargó el cliente Lightstreamer',dirs:['N','S','E','O'],
+  note:'Modelo simplificado. La potencia es una estimación, no una medida: 30 kW nominales por ala × coseno del ángulo de incidencia × 0,92 de degradación, y 0 en eclipse. En vivo usa los ángulos reales de SARJ y BGA de la telemetría pública de NASA (vía Lightstreamer); el eclipse y la dirección del Sol salen de la geometría orbital (TLE de CelesTrak + posición del Sol), porque la «corriente» del PVCU no es la de la matriz. Posición y traza: API pública wheretheiss.at. Arrastra para girar la vista, pellizca o usa la rueda para acercar.'}};
+const tr=(k,...a)=>{const v=(I18N[LANG]&&I18N[LANG][k]!==undefined)?I18N[LANG][k]:I18N.en[k];return typeof v==='function'?v(...a):v;};
 const D=Math.PI/180, TAU=Math.PI*2, PERIOD=92.9*60;
 const PMAX=30, DEGR=.92, SHADOW_R=6371/(6371+420);
 
@@ -183,7 +214,7 @@ function connectLive(){
     if(typeof require==='function'&&window.requirejs){require(['LightstreamerClient','Subscription'],start);}
     else if(window.LightstreamerClient&&window.Subscription){start(window.LightstreamerClient,window.Subscription);}
     else if(window.Lightstreamer){start(window.Lightstreamer.LightstreamerClient,window.Lightstreamer.Subscription);}
-    else live.status='ERROR: no se cargó el cliente Lightstreamer';
+    else live.status=tr('lsErr');
   }catch(e){live.status='ERROR: '+e.message;}
 }
 /* Sol, eclipse y ángulo beta a partir de la órbita real (TLE + posición del Sol) */
@@ -221,7 +252,7 @@ function updateCal(e,rawP,rawS,bga){
 }
 function convText(){
   const f=c=>'SARJ '+(c.sS>0?'+':'−')+' · BGA '+(c.sB>0?'+':'−')+(c.off?' +180°':'');
-  return 'Convención detectada — babor: '+f(CANDS[live.cal.P.best])+' · estribor: '+f(CANDS[live.cal.S.best]);
+  return tr('conv')+f(CANDS[live.cal.P.best])+tr('convS')+f(CANDS[live.cal.S.best]);
 }
 function livePose(){
   const v=live.vals,e=ephem();
@@ -363,15 +394,15 @@ WINGS.forEach(w=>{
 /* ---------- HUD ---------- */
 const $=id=>document.getElementById(id);
 const wingsEl=$('wings');
-function mkGroup(title,ids){
-  const h=document.createElement('div');h.className='grp';h.textContent=title;wingsEl.appendChild(h);
+function mkGroup(key,ids){
+  const h=document.createElement('div');h.className='grp';h.setAttribute('data-i18n',key);wingsEl.appendChild(h);
   ids.forEach(id=>{const w=WINGS.find(q=>q.id===id);
     const r=document.createElement('div');r.className='w';
     r.innerHTML='<b>'+id+'</b><div class="bar"><i></i></div><span>0 kW</span><span>0°</span>';
     wingsEl.appendChild(r);w.row={bar:r.children[1].firstChild,kw:r.children[2],ang:r.children[3]};});
 }
-mkGroup('Babor (SARJ P) · P6 y P4',['2B','4B','2A','4A']);
-mkGroup('Estribor (SARJ S) · S4 y S6',['1A','3A','1B','3B']);
+mkGroup('grpP',['2B','4B','2A','4A']);
+mkGroup('grpS',['1A','3A','1B','3B']);
 
 const spark=$('spark'),sctx=spark.getContext('2d');
 let curve=null;
@@ -403,7 +434,7 @@ $('ss').oninput=e=>{state.m.ss=+e.target.value;syncMan();buildCurve();};
 $('bg').oninput=e=>{state.m.g=+e.target.value;syncMan();buildCurve();};
 $('beta').oninput=e=>{state.beta=+e.target.value;$('betaV').textContent=state.beta+'°';buildCurve();};
 $('speed').onchange=e=>state.speed=+e.target.value;
-$('play').onclick=()=>{state.playing=!state.playing;$('play').textContent=state.playing?'⏸ Pausa':'▶ Reanudar';$('play').classList.toggle('on',state.playing);};
+$('play').onclick=()=>{state.playing=!state.playing;applyLang();$('play').classList.toggle('on',state.playing);};
 const fmt=s=>{s=Math.floor(s);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
 const wrapDeg=a=>{let d=((a/D)%360+360)%360;return d>180?d-360:d;};
 
@@ -443,29 +474,29 @@ function frame(now){
   earth.rotation.x=-phi;stars.rotation.x=-phi;
   // HUD
   $('kw').firstChild.nodeValue=tot.toFixed(0);
-  const chip=$('chip');chip.textContent=ecl?'🌑 Eclipse':'☀ Sol';chip.className='chip '+(ecl?'ecl':'sun');
-  $('sarj').textContent='SARJ babor '+wrapDeg(p.aP).toFixed(0)+'° · SARJ estribor '+wrapDeg(p.aS).toFixed(0)+'°'+(live.on?'':' · BGA '+wrapDeg(p.g).toFixed(1)+'°');
+  const chip=$('chip');chip.textContent=ecl?tr('eclipse'):tr('sun');chip.className='chip '+(ecl?'ecl':'sun');
+  $('sarj').textContent=tr('sarjLine',wrapDeg(p.aP).toFixed(0),wrapDeg(p.aS).toFixed(0),live.on?null:wrapDeg(p.g).toFixed(1));
   if(live.on){
     const age=live.lastMsg?(Date.now()-live.lastMsg)/1000:null;
     const ok=age!==null&&age<30;
     $('dot').className='dot '+(ok?'ok':'warn');
-    $('lst').textContent=ok?'Datos en vivo':(live.lastMsg?'Sin señal (¿LOS?)':'Conectando… '+live.status);
-    $('lage').textContent=age===null?'—':(age<90?age.toFixed(0)+' s':Math.round(age/60)+' min');
+    $('lst').textContent=ok?tr('stLive'):(live.lastMsg?tr('stLos'):tr('stConn')+live.status);
+    $('lage').textContent=age===null?'—':(age<90?age.toFixed(0)+' s':Math.round(age/60)+' '+tr('min'));
     const b=live.vals[TM.beta];$('lbeta').textContent=b===undefined?'—':b.toFixed(1)+'°';
     const ee=ephem();
-    $('lbeta2').textContent=ee?ee.beta.toFixed(1)+'° (órbita)':(Math.asin(Math.max(-1,Math.min(1,p.s[0])))/D).toFixed(1)+'° (de las alas)';
-    $('lconv').textContent=ee?convText():'Sin efemérides (TLE): '+(geo.errT||'cargando…')+' · usa «Invertir» a mano';
+    $('lbeta2').textContent=ee?ee.beta.toFixed(1)+'° '+tr('bOrbit'):(Math.asin(Math.max(-1,Math.min(1,p.s[0])))/D).toFixed(1)+'° '+tr('bWings');
+    $('lconv').textContent=ee?convText():tr('noEph')+(geo.errT||tr('loading'))+tr('useInv');
     const rv=WINGS.map(w=>w.id+' '+((live.vals[TM.volt[w.id]]??NaN).toFixed(0))+'V/'+((live.vals[TM.cur[w.id]]??NaN).toFixed(1))+'A').join(' · ');
-    $('orb').textContent='Estimada: eclipse por geometría orbital × incidencia del Sol real sobre las alas. Crudos PVCU: '+rv;
+    $('orb').textContent=tr('orbLive')+rv;
     if(Date.now()-live.lastHist>10000&&live.lastMsg){live.lastHist=Date.now();live.hist.push({k:tot,e:ecl});if(live.hist.length>560)live.hist.shift();}
     if(live.hist.length>1){const keep=curve;curve=live.hist;drawSpark(1);curve=keep;}
     else{drawSpark(1);}
   }else{
     const tt=((state.t%PERIOD)+PERIOD)%PERIOD;
-    $('orb').textContent='Órbita '+fmt(tt)+' / '+fmt(PERIOD)+' · órbita nº '+(Math.floor(state.t/PERIOD)+1);
+    $('orb').textContent=tr('orbitTxt',fmt(tt),fmt(PERIOD),Math.floor(state.t/PERIOD)+1);
     drawSpark(tt/PERIOD);
   }
-  if(live.on&&now-geo.lastDraw>500){geo.lastDraw=now;try{drawMap();}catch(e){const m=document.getElementById('mapi');if(m)m.textContent='Error en el mapa: '+e.message;}}
+  if(live.on&&now-geo.lastDraw>500){geo.lastDraw=now;try{drawMap();}catch(e){const m=document.getElementById('mapi');if(m)m.textContent=tr('mapErr')+e.message;}}
   controls.update();renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
@@ -559,13 +590,23 @@ function drawMap(){
   if(geo.lat!==null){const x=X(geo.lon),y=Y(geo.lat);
     c.strokeStyle='#3ddc97';c.lineWidth=2;c.beginPath();c.arc(x,y,7,0,TAU);c.stroke();
     c.fillStyle='#3ddc97';c.beginPath();c.arc(x,y,3,0,TAU);c.fill();
-    const f=(v,p,n)=>Math.abs(v).toFixed(1)+'°'+(v>=0?p:n);
-    document.getElementById('mapi').textContent=f(geo.lat,'N','S')+' · '+f(geo.lon,'E','O')+' · '+geo.alt.toFixed(0)+' km · '+(geo.vel/3.6).toFixed(0)+' m/s · fuente '+geo.src+' · punto amarillo = Sol en el cénit';}
-  else{document.getElementById('mapi').textContent='Sin posición. '+(geo.err||'')+' '+(geo.errT||'')+' '+(geo.err2||'');}
+    const dr=tr('dirs'),f=(v,p,n)=>Math.abs(v).toFixed(1)+'°'+(v>=0?p:n);
+    document.getElementById('mapi').textContent=tr('mapInfo',f(geo.lat,dr[0],dr[1]),f(geo.lon,dr[2],dr[3]),geo.alt.toFixed(0),(geo.vel/3.6).toFixed(0),geo.src);}
+  else{document.getElementById('mapi').textContent=tr('noPos')+(geo.err||'')+' '+(geo.errT||'')+' '+(geo.err2||'');}
 }
-document.getElementById('mapt').onclick=()=>{const m=document.getElementById('mapc');m.classList.toggle('hide');document.getElementById('mapt').textContent=m.classList.contains('hide')?'mostrar':'ocultar';};
+document.getElementById('mapt').onclick=()=>{const m=document.getElementById('mapc');m.classList.toggle('hide');applyLang();};
+function applyLang(){
+  document.documentElement.lang=LANG;
+  document.querySelectorAll('[data-i18n]').forEach(el=>{el.textContent=tr(el.getAttribute('data-i18n'));});
+  $('play').textContent=state.playing?tr('pause'):tr('resume');
+  $('mapt').textContent=document.getElementById('mapc').classList.contains('hide')?tr('show'):tr('hide');
+  $('ttl').textContent=live.on?tr('ttlLive'):tr('ttlSim');
+  $('lang').textContent=LANG==='en'?'ES':'EN';
+  document.title=LANG==='en'?'ISS Solar Tracker · live telemetry':'ISS · Paneles solares · telemetría en vivo';
+}
+$('lang').onclick=()=>{LANG=LANG==='en'?'es':'en';try{localStorage.setItem('lang',LANG);}catch(e){}applyLang();};
 function setSrc(on){live.on=on;document.body.classList.toggle('live',on);$('sSim').classList.toggle('on',!on);$('sLive').classList.toggle('on',on);
-  $('ttl').textContent=on?'ISS · generación solar (EN VIVO)':'ISS · generación solar (modelo)';
+  applyLang();
   $('chip').style.display='';if(on){connectLive();pollPos();pollTrack();loadTLE();}else buildCurve();}
 $('sSim').onclick=()=>setSrc(false);$('sLive').onclick=()=>setSrc(true);
 $('invS').onchange=e=>live.inv.S=e.target.checked;$('invB').onchange=e=>live.inv.B=e.target.checked;
