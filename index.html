@@ -107,7 +107,7 @@ body:not(.live) .liveonly{display:none!important}
     <div id="wings"></div>
     <div id="sarj"></div>
   </details>
-  <div class="note" id="note"><b>build 2026-11-29 d</b> · Modelo simplificado: la potencia se estima como 30 kW nominales por ala × coseno del ángulo de incidencia × 0,92 de degradación, y 0 en eclipse. Posición y traza orbital: API pública wheretheiss.at. En vivo: ángulos SARJ y BGA reales y potencia estimada a partir de la tensión de cada canal (la «corriente» del PVCU no es la de la matriz) (telemetría pública de NASA vía Lightstreamer); el Sol se deduce de la orientación de las alas. Arrastra para girar la vista, pellizca o usa la rueda para acercar.</div>
+  <div class="note" id="note"><b>build 2026-11-29 e</b> · Modelo simplificado: la potencia se estima como 30 kW nominales por ala × coseno del ángulo de incidencia × 0,92 de degradación, y 0 en eclipse. Posición y traza orbital: API pública wheretheiss.at. En vivo: ángulos SARJ y BGA reales y potencia estimada a partir de la tensión de cada canal (la «corriente» del PVCU no es la de la matriz) (telemetría pública de NASA vía Lightstreamer); el Sol se deduce de la orientación de las alas. Arrastra para girar la vista, pellizca o usa la rueda para acercar.</div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -231,19 +231,28 @@ const stars=window._stars;
 
 // Tierra estilizada
 function earthTex(){
-  const c=document.createElement('canvas');c.width=1024;c.height=512;const x=c.getContext('2d');
-  const g=x.createLinearGradient(0,0,0,512);g.addColorStop(0,'#1b4f8f');g.addColorStop(.5,'#1d63b0');g.addColorStop(1,'#1b4f8f');
-  x.fillStyle=g;x.fillRect(0,0,1024,512);
-  let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
-  for(let i=0;i<90;i++){const cx=rnd()*1024,cy=60+rnd()*390,r=18+rnd()*60;
-    x.fillStyle=rnd()<.5?'#3f7d43':'#8a8a4f';
-    for(let k=0;k<7;k++){x.beginPath();x.ellipse(cx+(rnd()-.5)*r*1.4,cy+(rnd()-.5)*r,r*(.4+rnd()*.6),r*(.3+rnd()*.5),rnd()*3,0,TAU);x.fill();}}
-  x.globalAlpha=.55;x.fillStyle='#fff';
-  for(let i=0;i<160;i++){x.beginPath();x.ellipse(rnd()*1024,rnd()*512,20+rnd()*60,6+rnd()*14,rnd()*3,0,TAU);x.fill();}
-  const t=new THREE.CanvasTexture(c);t.wrapS=THREE.RepeatWrapping;return t;}
+  // textura procedural *teselable*: a esta escala una textura mundial se vería como una mancha
+  const N=256,c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d'),img=x.createImageData(N,N);
+  let sd=11;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
+  const lat=[];for(let o=0;o<4;o++){const g=4<<o,a=new Float32Array(g*g);for(let i=0;i<g*g;i++)a[i]=rnd();lat.push({g,a});}
+  const sm=t=>t*t*(3-2*t);
+  const noise=(u,v,L)=>{const g=L.g,a=L.a,X=u*g,Y=v*g,x0=Math.floor(X),y0=Math.floor(Y),fx=sm(X-x0),fy=sm(Y-y0);
+    const at=(xx,yy)=>a[(((yy%g)+g)%g)*g+(((xx%g)+g)%g)];
+    return (at(x0,y0)*(1-fx)+at(x0+1,y0)*fx)*(1-fy)+(at(x0,y0+1)*(1-fx)+at(x0+1,y0+1)*fx)*fy;};
+  const fbm=(u,v)=>{let h=0,amp=.5,t=0;for(const L of lat){h+=noise(u,v,L)*amp;t+=amp;amp*=.5;}return h/t;};
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+    const u=i/N,v=j/N,h=fbm(u,v),cl=fbm(u+.37,v+.61);
+    let r,g,b;
+    if(h>.52){const k=Math.min(1,(h-.52)*4);r=50+k*70;g=105+k*10-k*30;b=55+k*20;}   // tierra
+    else{const k=h/.52;r=14+k*14;g=50+k*40;b=105+k*50;}                              // océano
+    const w=Math.max(0,Math.min(1,(cl-.5)*4.5));                                      // nubes
+    r+= (245-r)*w; g+=(245-g)*w; b+=(250-b)*w;
+    const p=(j*N+i)*4;img.data[p]=r;img.data[p+1]=g;img.data[p+2]=b;img.data[p+3]=255;}
+  x.putImageData(img,0,0);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(70,35);t.anisotropy=8;return t;}
 const ER=9000;
-const earth=new THREE.Mesh(new THREE.SphereGeometry(ER,96,64),new THREE.MeshLambertMaterial({map:earthTex()}));
-earth.position.set(0,-ER-70,0); scene.add(earth);
+const earth=new THREE.Mesh(new THREE.SphereGeometry(ER,128,96),new THREE.MeshLambertMaterial({map:earthTex()}));
+earth.position.set(0,-ER-600,0); scene.add(earth);
 const atmo=new THREE.Mesh(new THREE.SphereGeometry(ER*1.012,64,48),new THREE.MeshBasicMaterial({color:0x4a8dff,transparent:true,opacity:.14,side:THREE.BackSide}));
 atmo.position.copy(earth.position); scene.add(atmo);
 
