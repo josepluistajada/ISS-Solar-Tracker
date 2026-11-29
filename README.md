@@ -7,3 +7,8 @@ Visor 3D de las alas solares de la ISS (SARJ, BGA y potencia por canal) con tele
 - **Posición:** [wheretheiss.at](https://wheretheiss.at/w/developer).
 
 Es un único `index.html`, sin compilación.
+
+## Credits
+- Earth imagery: NASA Visible Earth (Blue Marble, Black Marble), via [three-globe](https://github.com/vasturiano/three-globe) (MIT). The ISS model is drawn hugely oversized; altitude/radius ratio is kept real.
+- Land outlines for the map: Natural Earth via `world-atlas`.
+- Telemetry item IDs: [ISS Mimic](https://github.com/ISS-Mimic/Mimic).
