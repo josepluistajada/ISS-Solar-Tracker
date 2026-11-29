@@ -91,7 +91,8 @@ body:not(.live) .liveonly{display:none!important}
   </div>
   <div id="livebox" class="liveonly">
     <div><span class="dot" id="dot"></span><b id="lst">Conectando…</b> · último dato <b id="lage">—</b></div>
-    <div>β real <b id="lbeta">—</b> · β deducido de las alas <b id="lbeta2">—</b></div>
+    <div>β real <b id="lbeta">—</b> · β calculado <b id="lbeta2">—</b></div>
+    <div id="lconv"></div>
     <div class="tg"><label><input type="checkbox" id="invS"> Invertir SARJ</label><label><input type="checkbox" id="invB"> Invertir BGA</label></div>
   </div>
   <div class="ctl simonly" style="margin-top:8px">
@@ -107,7 +108,7 @@ body:not(.live) .liveonly{display:none!important}
     <div id="wings"></div>
     <div id="sarj"></div>
   </details>
-  <div class="note" id="note"><b>build 2026-11-29 e</b> · Modelo simplificado: la potencia se estima como 30 kW nominales por ala × coseno del ángulo de incidencia × 0,92 de degradación, y 0 en eclipse. Posición y traza orbital: API pública wheretheiss.at. En vivo: ángulos SARJ y BGA reales y potencia estimada a partir de la tensión de cada canal (la «corriente» del PVCU no es la de la matriz) (telemetría pública de NASA vía Lightstreamer); el Sol se deduce de la orientación de las alas. Arrastra para girar la vista, pellizca o usa la rueda para acercar.</div>
+  <div class="note" id="note"><b>build 2026-11-29 f</b> · Modelo simplificado: la potencia se estima como 30 kW nominales por ala × coseno del ángulo de incidencia × 0,92 de degradación, y 0 en eclipse. Posición y traza orbital: API pública wheretheiss.at. En vivo: ángulos SARJ y BGA reales y potencia estimada (eclipse por geometría orbital con TLE de CelesTrak, Sol real e incidencia sobre las alas reales; la «corriente» del PVCU no es la de la matriz, así que no es una medida) (telemetría pública de NASA vía Lightstreamer); el Sol se deduce de la orientación de las alas. Arrastra para girar la vista, pellizca o usa la rueda para acercar.</div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -164,8 +165,8 @@ const TM={psarj:'S0000004',ssarj:'S0000003',beta:'USLAB000040',
   bga:{'1A':'S4000007','1B':'S6000008','2A':'P4000007','2B':'P6000008','3A':'S4000008','3B':'S6000007','4A':'P4000008','4B':'P6000007'},
   volt:{'1A':'S4000001','1B':'S6000004','2A':'P4000001','2B':'P6000004','3A':'S4000004','3B':'S6000001','4A':'P4000004','4B':'P6000001'},
   cur:{'1A':'S4000002','1B':'S6000005','2A':'P4000002','2B':'P6000005','3A':'S4000005','3B':'S6000002','4A':'P4000005','4B':'P6000002'}};
-const VSUN=151.5;
-const live={on:false,vals:{},lastMsg:0,status:'',hist:[],lastS:[0,1,0],hasS:false,lastHist:0,inv:{S:false,B:false}};
+const live={on:false,vals:{},lastMsg:0,status:'',hist:[],lastS:[0,1,0],hasS:false,lastHist:0,inv:{S:false,B:false},calT:0,cal:{P:{sc:Array(8).fill(0),best:0,n:0},S:{sc:Array(8).fill(0),best:0,n:0}}};
+const CANDS=[];[1,-1].forEach(sS=>[1,-1].forEach(sB=>[0,Math.PI].forEach(off=>CANDS.push({sS,sB,off}))));
 let lsClient=null;
 function connectLive(){
   if(lsClient)return;
@@ -185,22 +186,59 @@ function connectLive(){
     else live.status='ERROR: no se cargó el cliente Lightstreamer';
   }catch(e){live.status='ERROR: '+e.message;}
 }
+/* Sol, eclipse y ángulo beta a partir de la órbita real (TLE + posición del Sol) */
+let _eph=null,_ephT=0;
+function ephem(){
+  const now=Date.now(); if(_eph&&now-_ephT<1000)return _eph; _ephT=now; _eph=null;
+  if(typeof geo==='undefined'||!geo.satrec)return null;
+  const pv=satellite.propagate(geo.satrec,new Date(now)); if(!pv.position)return null;
+  const P=pv.position,V=pv.velocity,ss=sunSub(now);
+  const S=[Math.cos(ss.dec)*Math.cos(ss.ra),Math.cos(ss.dec)*Math.sin(ss.ra),Math.sin(ss.dec)];
+  const d=Math.hypot(P.x,P.y,P.z),r=[P.x/d,P.y/d,P.z/d];
+  const h=[P.y*V.z-P.z*V.y,P.z*V.x-P.x*V.z,P.x*V.y-P.y*V.x],hm=Math.hypot(h[0],h[1],h[2]),n=h.map(x=>x/hm);
+  const vh=[n[1]*r[2]-n[2]*r[1],n[2]*r[0]-n[0]*r[2],n[0]*r[1]-n[1]*r[0]];
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const par=d*dot(r,S);
+  _eph={s:[dot(S,n),dot(S,r),dot(S,vh)],ecl:par<0&&(d*d-par*par)<6371*6371,beta:Math.asin(dot(S,n))/D};
+  return _eph;
+}
+function geoEcl(){ // sin TLE: eclipse a partir de la posición y la hora
+  if(typeof geo==='undefined'||geo.lat==null)return false;
+  const ss=sunSub(Date.now()),u=(la,lo)=>[Math.cos(la*D)*Math.cos(lo*D),Math.cos(la*D)*Math.sin(lo*D),Math.sin(la*D)];
+  const a=u(geo.lat,geo.lon),b=u(ss.lat,ss.lon),d=6371+(geo.alt||420),par=d*(a[0]*b[0]+a[1]*b[1]+a[2]*b[2]);
+  return par<0&&(d*d-par*par)<6371*6371;
+}
+/* Los sentidos de giro de SARJ/BGA no están documentados: se elige la convención que mejor apunta al Sol real */
+function updateCal(e,rawP,rawS,bga){
+  const now=Date.now(); if(now-live.calT<300||e.ecl)return; live.calT=now;
+  ['P','S'].forEach(side=>{
+    const c=live.cal[side],raw=side==='P'?rawP:rawS,ws=WINGS.filter(w=>w.side===side);
+    CANDS.forEach((cd,i)=>{let m=0;
+      ws.forEach(w=>{const a=cd.sS*raw,g=cd.sB*bga[w.id]+cd.off;
+        m+=Math.sin(g)*e.s[0]-Math.cos(g)*Math.sin(a)*e.s[1]+Math.cos(g)*Math.cos(a)*e.s[2];});
+      m/=ws.length;c.sc[i]=c.n?c.sc[i]*.9+m*.1:m;});
+    c.n++;let b=c.best;CANDS.forEach((_,i)=>{if(c.sc[i]>c.sc[b]+.05)b=i;});c.best=b;});
+}
+function convText(){
+  const f=c=>'SARJ '+(c.sS>0?'+':'−')+' · BGA '+(c.sB>0?'+':'−')+(c.off?' +180°':'');
+  return 'Convención detectada — babor: '+f(CANDS[live.cal.P.best])+' · estribor: '+f(CANDS[live.cal.S.best]);
+}
 function livePose(){
-  const v=live.vals, sS=live.inv.S?-1:1, sB=live.inv.B?-1:1;
-  const aP=sS*(v[TM.psarj]||0)*D, aS=sS*(v[TM.ssarj]||0)*D;
-  const gw={},kw={};let tot=0;
-  WINGS.forEach(w=>{gw[w.id]=sB*(v[TM.bga[w.id]]||0)*D;
-    // "Drive Current" del PVCU no es la corriente de la matriz: la tensión del canal indica si hay Sol
-    const V=v[TM.volt[w.id]];kw[w.id]=(V>=VSUN)?PMAX*DEGR:0;tot+=kw[w.id];});
-  const p={aP,aS,g:0,gw,kw,s:live.lastS};
-  // el Sol se deduce de la normal media de las alas que están generando
-  let sx=0,sy=0,sz=0;
-  WINGS.forEach(w=>{const n=wingN(p,w),k=kw[w.id];sx+=n[0]*k;sy+=n[1]*k;sz+=n[2]*k;});
-  const m=Math.hypot(sx,sy,sz);
-  const ecl=tot<=0;
-  if(!ecl&&m>1e-6){live.lastS=[sx/m,sy/m,sz/m];live.hasS=true;}
-  p.s=live.lastS;p.ecl=ecl;p.tot=tot;
-  return p;
+  const v=live.vals,e=ephem();
+  const rawP=(v[TM.psarj]||0)*D,rawS=(v[TM.ssarj]||0)*D,bga={};
+  WINGS.forEach(w=>bga[w.id]=(v[TM.bga[w.id]]||0)*D);
+  let conv;
+  if(e){updateCal(e,rawP,rawS,bga);conv={P:CANDS[live.cal.P.best],S:CANDS[live.cal.S.best]};}
+  else{const sS=live.inv.S?-1:1,sB=live.inv.B?-1:1,c={sS,sB,off:0};conv={P:c,S:c};}
+  const gw={};WINGS.forEach(w=>{const c=conv[w.side];gw[w.id]=c.sB*bga[w.id]+c.off;});
+  const p={aP:conv.P.sS*rawP,aS:conv.S.sS*rawS,g:0,gw};
+  if(e){p.s=e.s;p.ecl=e.ecl;live.hasS=true;}
+  else{ // sin efemérides: el Sol se deduce de la normal media de las alas
+    let sx=0,sy=0,sz=0;WINGS.forEach(w=>{const n=wingN(p,w);sx+=n[0];sy+=n[1];sz+=n[2];});
+    const m=Math.hypot(sx,sy,sz)||1;p.s=[sx/m,sy/m,sz/m];p.ecl=geoEcl();live.hasS=true;}
+  const kw={};let tot=0;
+  WINGS.forEach(w=>{kw[w.id]=p.ecl?0:PMAX*DEGR*Math.max(0,wingCos(p,w));tot+=kw[w.id];});
+  p.kw=kw;p.tot=tot;return p;
 }
 function totalKW(phi){const p=pose(phi),e=inEclipse(p.s);return WINGS.reduce((a,w)=>a+wingKW(p,w,e),0);}
 
@@ -414,9 +452,11 @@ function frame(now){
     $('lst').textContent=ok?'Datos en vivo':(live.lastMsg?'Sin señal (¿LOS?)':'Conectando… '+live.status);
     $('lage').textContent=age===null?'—':(age<90?age.toFixed(0)+' s':Math.round(age/60)+' min');
     const b=live.vals[TM.beta];$('lbeta').textContent=b===undefined?'—':b.toFixed(1)+'°';
-    $('lbeta2').textContent=!live.hasS?'— (eclipse: sin generación)':(Math.asin(Math.max(-1,Math.min(1,p.s[0])))/D).toFixed(1)+'°';
+    const ee=ephem();
+    $('lbeta2').textContent=ee?ee.beta.toFixed(1)+'° (órbita)':(Math.asin(Math.max(-1,Math.min(1,p.s[0])))/D).toFixed(1)+'° (de las alas)';
+    $('lconv').textContent=ee?convText():'Sin efemérides (TLE): '+(geo.errT||'cargando…')+' · usa «Invertir» a mano';
     const rv=WINGS.map(w=>w.id+' '+((live.vals[TM.volt[w.id]]??NaN).toFixed(0))+'V/'+((live.vals[TM.cur[w.id]]??NaN).toFixed(1))+'A').join(' · ');
-    $('orb').textContent='Potencia estimada: canal con tensión ≥ '+VSUN+' V ⇒ genera. Crudos: '+rv;
+    $('orb').textContent='Estimada: eclipse por geometría orbital × incidencia del Sol real sobre las alas. Crudos PVCU: '+rv;
     if(Date.now()-live.lastHist>10000&&live.lastMsg){live.lastHist=Date.now();live.hist.push({k:tot,e:ecl});if(live.hist.length>560)live.hist.shift();}
     if(live.hist.length>1){const keep=curve;curve=live.hist;drawSpark(1);curve=keep;}
     else{drawSpark(1);}
@@ -483,7 +523,7 @@ function sunSub(date){ // punto subsolar aproximado
   const L=(q+1.915*Math.sin(g)+0.020*Math.sin(2*g))*D, e=(23.439-0.00000036*d)*D;
   const dec=Math.asin(Math.sin(e)*Math.sin(L)), ra=Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L));
   const gmst=((18.697374558+24.06570982441908*d)%24+24)%24*15*D;
-  let lon=(ra-gmst)/D; lon=((lon+540)%360)-180; return {lat:dec/D,lon};
+  let lon=(ra-gmst)/D; lon=((lon+540)%360)-180; return {lat:dec/D,lon,ra,dec};
 }
 function drawMap(){
   const dpr=Math.min(devicePixelRatio,2),W=mapc.clientWidth,H=mapc.clientHeight;
