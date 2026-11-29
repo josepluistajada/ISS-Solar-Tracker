@@ -109,7 +109,7 @@ body:not(.live) .liveonly{display:none!important}
     <div id="wings"></div>
     <div id="sarj"></div>
   </details>
-  <div class="note" id="note"><b>build 2026-11-29 g</b> · <span data-i18n="note"></span></div>
+  <div class="note" id="note"><b>build 2026-11-29 h</b> · <span data-i18n="note"></span></div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -320,7 +320,8 @@ function earthTex(){
   x.putImageData(img,0,0);
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(70,35);t.anisotropy=8;return t;}
 const ER=9000;
-const earth=new THREE.Mesh(new THREE.SphereGeometry(ER,128,96),new THREE.MeshLambertMaterial({map:earthTex()}));
+const eg=new THREE.SphereGeometry(ER,128,96);eg.rotateZ(Math.PI/2); // polos sobre el eje X (normal a la órbita): nunca quedan bajo la estación
+const earth=new THREE.Mesh(eg,new THREE.MeshLambertMaterial({map:earthTex()}));
 earth.position.set(0,-ER-600,0); scene.add(earth);
 const atmo=new THREE.Mesh(new THREE.SphereGeometry(ER*1.012,64,48),new THREE.MeshBasicMaterial({color:0x4a8dff,transparent:true,opacity:.14,side:THREE.BackSide}));
 atmo.position.copy(earth.position); scene.add(atmo);
@@ -582,8 +583,8 @@ function drawMap(){
   // Sol
   c.fillStyle='#ffd46b';c.beginPath();c.arc(X(ss.lon),Y(ss.lat),4,0,TAU);c.fill();
   // traza
-  const tr=geo.track;
-  for(let i=1;i<tr.length;i++){const a=tr[i-1],b=tr[i];if(Math.abs(a.lon-b.lon)>180)continue;
+  const trk=geo.track;
+  for(let i=1;i<trk.length;i++){const a=trk[i-1],b=trk[i];if(Math.abs(a.lon-b.lon)>180)continue;
     c.strokeStyle=b.fut?'rgba(255,176,32,.8)':'rgba(255,255,255,.45)';c.setLineDash(b.fut?[4,3]:[]);c.lineWidth=1.5;
     c.beginPath();c.moveTo(X(a.lon),Y(a.lat));c.lineTo(X(b.lon),Y(b.lat));c.stroke();}
   c.setLineDash([]);
