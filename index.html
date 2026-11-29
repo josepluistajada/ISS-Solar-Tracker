@@ -109,7 +109,7 @@ body:not(.live) .liveonly{display:none!important}
     <div id="wings"></div>
     <div id="sarj"></div>
   </details>
-  <div class="note" id="note"><b>build 2026-11-29 i</b> · <span data-i18n="note"></span></div>
+  <div class="note" id="note"><b>build 2026-11-29 j</b> · <span data-i18n="note"></span></div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -331,8 +331,8 @@ let realMat=null;
 (function(){
   const L=new THREE.TextureLoader();let n=0;
   const done=()=>{if(++n===2)realMat=new THREE.ShaderMaterial({uniforms:earthU,
-    vertexShader:'varying vec2 vUv;varying vec3 vN;void main(){vUv=uv;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-    fragmentShader:'uniform sampler2D uDay,uNight;uniform vec3 uSun;varying vec2 vUv;varying vec3 vN;void main(){float d=dot(normalize(vN),normalize(uSun));float k=smoothstep(-0.12,0.18,d);vec3 dc=texture2D(uDay,vUv).rgb;vec3 day=dc*(0.06+1.05*max(d,0.0));vec3 night=texture2D(uNight,vUv).rgb*1.7+dc*0.035;gl_FragColor=vec4(mix(night,day,k),1.0);}'});};
+    vertexShader:'varying vec2 vUv;varying vec3 vN;varying vec3 vP;void main(){vUv=uv;vN=normalize(mat3(modelMatrix)*normal);vP=(modelMatrix*vec4(position,1.0)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+    fragmentShader:'uniform sampler2D uDay,uNight;uniform vec3 uSun;varying vec2 vUv;varying vec3 vN;varying vec3 vP;void main(){vec3 N=normalize(vN);float d=dot(N,normalize(uSun));float k=smoothstep(-0.12,0.18,d);vec3 dc=texture2D(uDay,vUv).rgb;float oc=smoothstep(0.0,0.12,dc.b-max(dc.r,dc.g));dc*=1.0+1.4*oc;dc=pow(dc,vec3(0.82));vec3 V=normalize(cameraPosition-vP);float f=pow(1.0-max(dot(N,V),0.0),2.5);vec3 haze=vec3(0.32,0.55,1.0)*f*(0.25+0.9*max(d,0.0));vec3 day=dc*(0.12+1.1*max(d,0.0))+haze;vec3 night=texture2D(uNight,vUv).rgb*1.7+dc*0.035+haze*0.12;gl_FragColor=vec4(mix(night,day,k),1.0);}'});};
   const ld=(u,k)=>L.load(u,t=>{t.anisotropy=8;earthU[k].value=t;done();},undefined,()=>{});
   try{ld(window.TEX.day,'uDay');ld(window.TEX.night,'uNight');}catch(e){}
 })();
