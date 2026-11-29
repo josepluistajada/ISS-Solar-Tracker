@@ -83,6 +83,7 @@ body:not(.live) .liveonly{display:none!important}
   <div class="ctl">
     <span class="seg" id="src"><button id="sSim" class="on" data-i18n="sim"></button><button id="sLive" data-i18n="live"></button></span>
     <button id="lang" title="Language / Idioma">ES</button>
+    <button id="view"></button>
     <button id="play" class="on simonly"></button>
     <select id="speed" aria-label="Velocidad" class="simonly">
       <option value="1">1×</option><option value="10">10×</option><option value="60" selected>60×</option>
@@ -109,7 +110,7 @@ body:not(.live) .liveonly{display:none!important}
     <div id="wings"></div>
     <div id="sarj"></div>
   </details>
-  <div class="note" id="note"><b>build 2026-11-29 j</b> · <span data-i18n="note"></span></div>
+  <div class="note" id="note"><b>build 2026-11-29 k</b> · <span data-i18n="note"></span></div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -140,7 +141,7 @@ const I18N={
  en:{err:'Could not load the 3D library (three.js). Check your connection.',mapTitle:'ISS position',mapWait:'Waiting for position…',
   sim:'Simulation',live:'Live',auto:'Sun tracking',manual:'Manual',lastData:'last data',betaReal:'real β',betaCalc:'computed β',
   invS:'Invert SARJ',invB:'Invert BGA',beta:'Beta angle',sarjP:'SARJ port',sarjS:'SARJ starboard',bgaAll:'BGA (all)',wings:'The 8 wings',
-  grpP:'Port (SARJ P) · P6 & P4',grpS:'Starboard (SARJ S) · S4 & S6',pause:'⏸ Pause',resume:'▶ Resume',hide:'hide',show:'show',
+  viewEarth:'🌍 Earth view',viewISS:'🛰 ISS view',earthReal:'Earth: NASA imagery at the real position',earthGen:'Earth: generic placeholder (no ephemeris / simulation)',grpP:'Port (SARJ P) · P6 & P4',grpS:'Starboard (SARJ S) · S4 & S6',pause:'⏸ Pause',resume:'▶ Resume',hide:'hide',show:'show',
   ttlLive:'ISS · solar generation (LIVE)',ttlSim:'ISS · solar generation (model)',eclipse:'🌑 Eclipse',sun:'☀ Sun',
   stLive:'Live data',stLos:'No signal (LOS?)',stConn:'Connecting… ',min:'min',orbitTxt:(a,b,n)=>'Orbit '+a+' / '+b+' · orbit #'+n,
   orbLive:'Estimated: orbital-geometry eclipse × real-sun incidence on the wings. Raw PVCU: ',
@@ -153,7 +154,7 @@ const I18N={
  es:{err:'No se pudo cargar la librería 3D (three.js). Comprueba la conexión.',mapTitle:'Posición de la ISS',mapWait:'Esperando posición…',
   sim:'Simulación',live:'En vivo',auto:'Auto-seguimiento',manual:'Manual',lastData:'último dato',betaReal:'β real',betaCalc:'β calculado',
   invS:'Invertir SARJ',invB:'Invertir BGA',beta:'Ángulo beta',sarjP:'SARJ babor',sarjS:'SARJ estribor',bgaAll:'BGA (todos)',wings:'Las 8 alas',
-  grpP:'Babor (SARJ P) · P6 y P4',grpS:'Estribor (SARJ S) · S4 y S6',pause:'⏸ Pausa',resume:'▶ Reanudar',hide:'ocultar',show:'mostrar',
+  viewEarth:'🌍 Vista Tierra',viewISS:'🛰 Vista ISS',earthReal:'Tierra: imágenes NASA en la posición real',earthGen:'Tierra: genérica (sin efemérides / simulación)',grpP:'Babor (SARJ P) · P6 y P4',grpS:'Estribor (SARJ S) · S4 y S6',pause:'⏸ Pausa',resume:'▶ Reanudar',hide:'ocultar',show:'mostrar',
   ttlLive:'ISS · generación solar (EN VIVO)',ttlSim:'ISS · generación solar (modelo)',eclipse:'🌑 Eclipse',sun:'☀ Sol',
   stLive:'Datos en vivo',stLos:'Sin señal (¿LOS?)',stConn:'Conectando… ',min:'min',orbitTxt:(a,b,n)=>'Órbita '+a+' / '+b+' · órbita nº '+n,
   orbLive:'Estimada: eclipse por geometría orbital × incidencia del Sol real sobre las alas. Crudos PVCU: ',
@@ -281,7 +282,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0x02030a);
 const camera=new THREE.PerspectiveCamera(45,1,1,90000);
 const controls=new THREE.OrbitControls(camera,canvas);
-controls.enableDamping=true; controls.dampingFactor=.08; controls.minDistance=30; controls.maxDistance=900;
+controls.enableDamping=true; controls.dampingFactor=.08; controls.minDistance=30; controls.maxDistance=6000;
 
 const amb=new THREE.AmbientLight(0xffffff,.22); scene.add(amb);
 const hemi=new THREE.HemisphereLight(0x5f9bff,0x000000,.3); scene.add(hemi);
@@ -511,7 +512,7 @@ function frame(now){
     const b=live.vals[TM.beta];$('lbeta').textContent=b===undefined?'—':b.toFixed(1)+'°';
     const ee=ephem();
     $('lbeta2').textContent=ee?ee.beta.toFixed(1)+'° '+tr('bOrbit'):(Math.asin(Math.max(-1,Math.min(1,p.s[0])))/D).toFixed(1)+'° '+tr('bWings');
-    $('lconv').textContent=ee?convText():tr('noEph')+(geo.errT||tr('loading'))+tr('useInv');
+    $('lconv').textContent=(ee?convText():tr('noEph')+(geo.errT||tr('loading'))+tr('useInv'))+' · '+((ee&&realMat)?tr('earthReal'):tr('earthGen'));
     const rv=WINGS.map(w=>w.id+' '+((live.vals[TM.volt[w.id]]??NaN).toFixed(0))+'V/'+((live.vals[TM.cur[w.id]]??NaN).toFixed(1))+'A').join(' · ');
     $('orb').textContent=tr('orbLive')+rv;
     if(Date.now()-live.lastHist>10000&&live.lastMsg){live.lastHist=Date.now();live.hist.push({k:tot,e:ecl});if(live.hist.length>560)live.hist.shift();}
@@ -621,6 +622,11 @@ function drawMap(){
   else{document.getElementById('mapi').textContent=tr('noPos')+(geo.err||'')+' '+(geo.errT||'')+' '+(geo.err2||'');}
 }
 document.getElementById('mapt').onclick=()=>{const m=document.getElementById('mapc');m.classList.toggle('hide');applyLang();};
+let earthView=false;
+function setView(ev){earthView=ev;
+  if(ev){camera.position.set(0,250,-500);controls.target.set(0,-300,1200);}
+  else{const asp=innerWidth/innerHeight,d=200/Math.min(1,Math.pow(asp,.8));camera.position.set(.55*d,.35*d,.75*d);controls.target.set(0,0,0);}
+  controls.update();applyLang();}
 function applyLang(){
   document.documentElement.lang=LANG;
   document.querySelectorAll('[data-i18n]').forEach(el=>{el.textContent=tr(el.getAttribute('data-i18n'));});
@@ -628,8 +634,10 @@ function applyLang(){
   $('mapt').textContent=document.getElementById('mapc').classList.contains('hide')?tr('show'):tr('hide');
   $('ttl').textContent=live.on?tr('ttlLive'):tr('ttlSim');
   $('lang').textContent=LANG==='en'?'ES':'EN';
+  $('view').textContent=earthView?tr('viewISS'):tr('viewEarth');
   document.title=LANG==='en'?'ISS Solar Tracker · live telemetry':'ISS · Paneles solares · telemetría en vivo';
 }
+$('view').onclick=()=>setView(!earthView);
 $('lang').onclick=()=>{LANG=LANG==='en'?'es':'en';try{localStorage.setItem('lang',LANG);}catch(e){}applyLang();};
 function setSrc(on){live.on=on;document.body.classList.toggle('live',on);$('sSim').classList.toggle('on',!on);$('sLive').classList.toggle('on',on);
   applyLang();
