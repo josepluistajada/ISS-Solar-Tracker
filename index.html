@@ -107,7 +107,7 @@ body:not(.live) .liveonly{display:none!important}
     <div id="wings"></div>
     <div id="sarj"></div>
   </details>
-  <div class="note" id="note"><b>build 2026-11-28 c</b> · Modelo simplificado: la potencia se estima como 30 kW nominales por ala × coseno del ángulo de incidencia × 0,92 de degradación, y 0 en eclipse. Posición y traza orbital: API pública wheretheiss.at. En vivo: ángulos SARJ y BGA reales y potencia = tensión × corriente de cada canal (telemetría pública de NASA vía Lightstreamer); el Sol se deduce de la orientación de las alas. Arrastra para girar la vista, pellizca o usa la rueda para acercar.</div>
+  <div class="note" id="note"><b>build 2026-11-29 d</b> · Modelo simplificado: la potencia se estima como 30 kW nominales por ala × coseno del ángulo de incidencia × 0,92 de degradación, y 0 en eclipse. Posición y traza orbital: API pública wheretheiss.at. En vivo: ángulos SARJ y BGA reales y potencia estimada a partir de la tensión de cada canal (la «corriente» del PVCU no es la de la matriz) (telemetría pública de NASA vía Lightstreamer); el Sol se deduce de la orientación de las alas. Arrastra para girar la vista, pellizca o usa la rueda para acercar.</div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -164,6 +164,7 @@ const TM={psarj:'S0000004',ssarj:'S0000003',beta:'USLAB000040',
   bga:{'1A':'S4000007','1B':'S6000008','2A':'P4000007','2B':'P6000008','3A':'S4000008','3B':'S6000007','4A':'P4000008','4B':'P6000007'},
   volt:{'1A':'S4000001','1B':'S6000004','2A':'P4000001','2B':'P6000004','3A':'S4000004','3B':'S6000001','4A':'P4000004','4B':'P6000001'},
   cur:{'1A':'S4000002','1B':'S6000005','2A':'P4000002','2B':'P6000005','3A':'S4000005','3B':'S6000002','4A':'P4000005','4B':'P6000002'}};
+const VSUN=151.5;
 const live={on:false,vals:{},lastMsg:0,status:'',hist:[],lastS:[0,1,0],hasS:false,lastHist:0,inv:{S:false,B:false}};
 let lsClient=null;
 function connectLive(){
@@ -189,13 +190,14 @@ function livePose(){
   const aP=sS*(v[TM.psarj]||0)*D, aS=sS*(v[TM.ssarj]||0)*D;
   const gw={},kw={};let tot=0;
   WINGS.forEach(w=>{gw[w.id]=sB*(v[TM.bga[w.id]]||0)*D;
-    const V=v[TM.volt[w.id]],I=v[TM.cur[w.id]];kw[w.id]=(V>0&&I>0)?V*I/1000:0;tot+=kw[w.id];});
+    // "Drive Current" del PVCU no es la corriente de la matriz: la tensión del canal indica si hay Sol
+    const V=v[TM.volt[w.id]];kw[w.id]=(V>=VSUN)?PMAX*DEGR:0;tot+=kw[w.id];});
   const p={aP,aS,g:0,gw,kw,s:live.lastS};
   // el Sol se deduce de la normal media de las alas que están generando
   let sx=0,sy=0,sz=0;
   WINGS.forEach(w=>{const n=wingN(p,w),k=kw[w.id];sx+=n[0]*k;sy+=n[1]*k;sz+=n[2]*k;});
   const m=Math.hypot(sx,sy,sz);
-  const ecl=tot<8;
+  const ecl=tot<=0;
   if(!ecl&&m>1e-6){live.lastS=[sx/m,sy/m,sz/m];live.hasS=true;}
   p.s=live.lastS;p.ecl=ecl;p.tot=tot;
   return p;
@@ -404,7 +406,8 @@ function frame(now){
     $('lage').textContent=age===null?'—':(age<90?age.toFixed(0)+' s':Math.round(age/60)+' min');
     const b=live.vals[TM.beta];$('lbeta').textContent=b===undefined?'—':b.toFixed(1)+'°';
     $('lbeta2').textContent=!live.hasS?'— (eclipse: sin generación)':(Math.asin(Math.max(-1,Math.min(1,p.s[0])))/D).toFixed(1)+'°';
-    $('orb').textContent='Total V×I de los 8 canales';
+    const rv=WINGS.map(w=>w.id+' '+((live.vals[TM.volt[w.id]]??NaN).toFixed(0))+'V/'+((live.vals[TM.cur[w.id]]??NaN).toFixed(1))+'A').join(' · ');
+    $('orb').textContent='Potencia estimada: canal con tensión ≥ '+VSUN+' V ⇒ genera. Crudos: '+rv;
     if(Date.now()-live.lastHist>10000&&live.lastMsg){live.lastHist=Date.now();live.hist.push({k:tot,e:ecl});if(live.hist.length>560)live.hist.shift();}
     if(live.hist.length>1){const keep=curve;curve=live.hist;drawSpark(1);curve=keep;}
     else{drawSpark(1);}
